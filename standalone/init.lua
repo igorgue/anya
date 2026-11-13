@@ -4,6 +4,17 @@
 local dir = vim.fs.dirname(vim.uv.fs_realpath(debug.getinfo(1, "S").source:sub(2)))
 local parent = vim.fs.dirname(vim.fs.dirname(vim.uv.fs_realpath(debug.getinfo(1, "S").source:sub(2))))
 
+-- Pin Neovim's python3 host to Anya's bundled venv. Without this, Neovim's
+-- provider prefers any `pynvim-python` found on PATH, which may belong to an
+-- unrelated (or broken) environment that lacks Anya's dependencies.
+local anya_python = parent .. "/.venv/bin/python3"
+if vim.fn.executable(anya_python) ~= 1 then
+  anya_python = parent .. "/.venv/bin/python"
+end
+if vim.fn.executable(anya_python) == 1 then
+  vim.g.python3_host_prog = anya_python
+end
+
 vim.opt.runtimepath:prepend(parent)
 vim.opt.runtimepath:append(dir .. "/danger")
 
