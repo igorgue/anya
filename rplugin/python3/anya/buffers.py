@@ -753,8 +753,8 @@ def new(
     )
 
     # Set up autocmd to close all Anya windows when either the chat or prompt
-    # buffer is hidden or wiped. Uses buffer numbers (stable for the session)
-    # instead of window IDs (which can become stale). This covers:
+    # buffer is hidden or wiped. Uses buffer-scoped autocmds because numeric
+    # patterns do not match BufHidden/BufWipeout events. This covers:
     #   - :q / :close on either float window (triggers bufhidden=hide -> BufHidden)
     #   - :bd / :bdelete / :bwipeout on either buffer (triggers BufWipeout)
     chat_buf_id = _buf_id(chat_buf)
@@ -769,20 +769,14 @@ def new(
             vim.cmd("silent! Anya close")
         end)
     end
-    -- BufHidden fires when bufhidden=hide kicks in (last window closed)
-    vim.api.nvim_create_autocmd("BufHidden", {{
-        group = group,
-        pattern = "{chat_buf_id},{prompt_buf_id}",
-        callback = close_all_anya_windows,
-        desc = "Close all Anya windows when chat or prompt is hidden",
-    }})
-    -- BufWipeout fires for explicit :bd / :bwipeout
-    vim.api.nvim_create_autocmd("BufWipeout", {{
-        group = group,
-        pattern = "{chat_buf_id},{prompt_buf_id}",
-        callback = close_all_anya_windows,
-        desc = "Close all Anya windows when chat or prompt is wiped",
-    }})
+    for _, buf in ipairs({{ {chat_buf_id}, {prompt_buf_id} }}) do
+        vim.api.nvim_create_autocmd({{ "BufHidden", "BufWipeout" }}, {{
+            group = group,
+            buffer = buf,
+            callback = close_all_anya_windows,
+            desc = "Close all Anya windows when chat or prompt is hidden or wiped",
+        }})
+    end
     """,
         [],
     )

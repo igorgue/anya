@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import html
 import json
 import logging
@@ -100,7 +101,17 @@ class TelegramPairServer:
                     self.end_headers()
                     self.wfile.write(body)
 
-        self._server = ThreadingHTTPServer((self.host, self.port), Handler)
+        try:
+            self._server = ThreadingHTTPServer((self.host, self.port), Handler)
+        except OSError as exc:
+            if exc.errno == errno.EADDRINUSE:
+                logger.warning(
+                    "Telegram pairing page port %s:%s is already in use; skipping local pairing server",
+                    self.host,
+                    self.port,
+                )
+                return
+            raise
         self._thread = Thread(
             target=self._server.serve_forever,
             name="anya-telegram-pair-server",

@@ -2,3 +2,4 @@ build/
 .worktrees/
 test.md
 rplugin/python3/anya.egg-info/
+standalone/.data/

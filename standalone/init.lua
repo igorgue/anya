@@ -4,6 +4,11 @@
 local dir = vim.fs.dirname(vim.uv.fs_realpath(debug.getinfo(1, "S").source:sub(2)))
 local parent = vim.fs.dirname(vim.fs.dirname(vim.uv.fs_realpath(debug.getinfo(1, "S").source:sub(2))))
 
+-- Isolate this config's Neovim state (rplugin manifest, shada, undo, swap)
+-- from the user's main nvim data dir, so :UpdateRemotePlugins run under
+-- either config cannot clobber the other's remote plugin registry.
+vim.env.XDG_DATA_HOME = vim.fs.normalize(dir .. "/.data")
+
 -- Pin Neovim's python3 host to Anya's bundled venv. Without this, Neovim's
 -- provider prefers any `pynvim-python` found on PATH, which may belong to an
 -- unrelated (or broken) environment that lacks Anya's dependencies.
