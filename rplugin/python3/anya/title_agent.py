@@ -284,8 +284,8 @@ async def generate_title(
                 "messages": [{"role": "user", "content": prompt}],
                 "max_tokens": max_tokens,
             }
-            if not is_reasoning:
-                anthropic_kwargs["temperature"] = 0.3
+            # if not is_reasoning:
+            #     anthropic_kwargs["temperature"] = 0.3
             thinking = build_anthropic_thinking_param(reasoning_effort)
             if thinking is not None:
                 anthropic_kwargs["thinking"] = thinking
