@@ -547,8 +547,6 @@ def new(
         "style": "minimal",
         "zindex": 10,
         "border": "top",  # Top border to separate from chat
-        "title": " Prompt ",
-        "title_pos": "center",
     }
 
     # Adjust height/row slightly for border?

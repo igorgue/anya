@@ -90,6 +90,40 @@ vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP" }, {
   desc = "Adjust prompt height based on content",
 })
 
+-- Placeholder virtual text ("Ask Anya") shown when prompt buffer is empty
+vim.api.nvim_set_hl(0, "AnyaPromptPlaceholder", { link = "Comment", default = true })
+
+local placeholder_ns = vim.api.nvim_create_namespace("anya_prompt_placeholder")
+local PLACEHOLDER_TEXT = "Ask Anya"
+
+local function update_placeholder()
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+
+  vim.api.nvim_buf_clear_namespace(bufnr, placeholder_ns, 0, -1)
+
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local is_empty = #lines == 0 or (#lines == 1 and lines[1] == "")
+  if is_empty then
+    vim.api.nvim_buf_set_extmark(bufnr, placeholder_ns, 0, 0, {
+      virt_text = { { PLACEHOLDER_TEXT, "AnyaPromptPlaceholder" } },
+      virt_text_pos = "overlay",
+    })
+  end
+end
+
+vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP", "BufEnter", "BufWinEnter" }, {
+  group = augroup,
+  buffer = bufnr,
+  callback = function()
+    update_placeholder()
+  end,
+  desc = "Show or hide prompt placeholder virtual text",
+})
+
+vim.schedule(update_placeholder)
+
 -- Highlight @filepath references and /commands using extmarks (works with treesitter)
 vim.api.nvim_set_hl(0, "AnyaFileRef", { link = "Constant", default = true })
 vim.api.nvim_set_hl(0, "AnyaConvRef", { link = "Function", default = true })
