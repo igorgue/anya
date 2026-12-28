@@ -236,6 +236,33 @@ def _is_retryable_error(exception: Exception) -> bool:
     return False
 
 
+def _is_malformed_tool_json_error(exc: Exception) -> bool:
+    """Detect recoverable malformed tool-parameter JSON from a streaming model.
+
+    Anthropic's streaming accumulator raises ``ValueError("Unable to parse tool
+    parameter JSON from model. ...")`` when a streamed tool call's argument JSON
+    is truncated/corrupt (e.g. ``"use_venv": Tru`` cut off mid-token). The
+    Agents SDK raises ``ModelBehaviorError("Invalid JSON input for tool ...")``
+    for the same class of model mistake. Neither is a fatal API/network failure
+    and both should be retried rather than ending the turn.
+    """
+    text = str(exc).lower()
+    markers = (
+        "unable to parse tool parameter json from model",
+        "invalid json input for tool",
+        "invalid json when parsing",
+    )
+    if any(marker in text for marker in markers):
+        return True
+    cause = getattr(exc, "__cause__", None)
+    if cause is not None and cause is not exc:
+        try:
+            return _is_malformed_tool_json_error(cause)
+        except Exception:
+            pass
+    return False
+
+
 def _is_tool_call_order_error(exc: Exception) -> bool:
     text = str(exc).lower()
     return (
@@ -1645,6 +1672,27 @@ class RequestHandler:
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
+                    if _is_malformed_tool_json_error(e) and attempt <= max_retries:
+                        delay = _retry_delay_seconds(attempt)
+                        self.logger.warning(
+                            "Malformed tool-parameter JSON on attempt %s/%s for session %s; retrying in %.1fs: %s",
+                            attempt,
+                            max_retries + 1,
+                            session_id,
+                            delay,
+                            e,
+                        )
+                        await self._send_stream_chunk(
+                            session_id,
+                            request_id,
+                            StreamEventType.ERROR,
+                            {
+                                "error": f"Model produced malformed tool parameters, retrying ({attempt}/{max_retries})...",
+                            },
+                        )
+                        await asyncio.sleep(delay)
+                        continue
+
                     if _is_tool_call_order_error(e) and attempt <= max_retries:
                         try:
                             retry_history = result.to_input_list(mode="normalized")

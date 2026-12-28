@@ -2064,6 +2064,13 @@ end
                             chat_bufnr,
                             f"\n\n**Error:** {error}\n",
                         )
+                    # Do not break here: the daemon emits ERROR followed by
+                    # MESSAGE_END. Waiting for MESSAGE_END lets the normal
+                    # finish path flush the queue, re-render markers, and emit
+                    # AnyaRequestFinished (which clears the Lua request lock).
+                    # Breaking here previously left the UI locked on errors.
+                    if not is_context_overflow:
+                        continue
                     break
 
             # Wait for send task to complete (should be immediate now)

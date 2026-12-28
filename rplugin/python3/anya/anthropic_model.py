@@ -7,13 +7,15 @@ Also works with Anthropic-compatible APIs like GLM.
 import logging
 from typing import TYPE_CHECKING, Any, AsyncIterator
 
+from agents import Model
+
 if TYPE_CHECKING:
     from .protocol import AgentSettings
 
 logger = logging.getLogger("anya.anthropic_model")
 
 
-class AnthropicModel:
+class AnthropicModel(Model):
     """Model implementation wrapping the Anthropic API for the OpenAI Agents SDK."""
 
     def __init__(self, model: str, client: Any):
