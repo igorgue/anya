@@ -97,6 +97,11 @@ function M.setup_highlights()
 
   -- Winbar highlight group (links to Comment)
   vim.api.nvim_set_hl(0, "AnyaWinBar", { link = "Comment" })
+
+  -- Winbar segmented colors: project name, separator, git branch
+  M.set_hl_fg_only("AnyaWinBarProject", "Constant", { bold = true })
+  M.set_hl_fg_only("AnyaWinBarSep", "Comment")
+  M.set_hl_fg_only("AnyaWinBarBranch", "Special", { bold = true })
 end
 
 -- Handle click on token progress bar
@@ -230,12 +235,37 @@ function M.token_progress_bar()
   end
 end
 
+-- Directory basename plus optional current git branch
+local function dir_and_branch()
+  local cwd = vim.fn.getcwd()
+  local name = vim.fn.fnamemodify(cwd, ":t")
+  if name == "" or name == "/" then
+    name = cwd
+  end
+  local branch = vim.fn.system({ "git", "-C", cwd, "rev-parse", "--abbrev-ref", "HEAD" })
+  if vim.v.shell_error == 0 then
+    branch = vim.trim(branch)
+    if branch ~= "" and branch ~= "HEAD" then
+      return name, branch
+    end
+  end
+  return name, nil
+end
+
 function M.get_winbar()
   -- Safely get version
   local ok, version = pcall(vim.fn.AnyaVersion)
   local version_text = "Anya"
   if ok and version then
     version_text = "Anya v" .. version
+  end
+
+  -- Current directory + branch (evaluated fresh on every redraw)
+  local name, branch = dir_and_branch()
+  -- Escape literal '%' in dynamic content: inside a %{%...%} expression result,
+  -- statusline format markers are single '%', so a literal '%' must be doubled.
+  local esc = function(s)
+    return (tostring(s):gsub("%%", "%%%%"))
   end
 
   -- Token progress bar (clickable)
@@ -245,7 +275,18 @@ function M.get_winbar()
     token_click = "%@v:lua.anya_handle_token_click@" .. token_bar .. "%T"
   end
 
-  return string.format("%%#Type#Anya%%*%s%%=%s", version_text:gsub("^Anya", ""), token_click)
+  -- NOTE: This function is called from a winbar expression "%{%v:lua...%}",
+  -- so its return value is parsed as statusline text: use single '%' markers.
+  local parts = {
+    "%#Type#Anya%*" .. esc(version_text:gsub("^Anya", "")),
+    "%#AnyaWinBarSep#|%*",
+    "%#AnyaWinBarProject#" .. esc(name) .. "%*",
+  }
+  if branch then
+    table.insert(parts, "%#AnyaWinBarSep#|%*")
+    table.insert(parts, "%#AnyaWinBarBranch#" .. esc(branch) .. "%*")
+  end
+  return table.concat(parts, " ") .. " %=" .. token_click
 end
 
 return M
